@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart AI Pro Dashboard</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --accent: #3b82f6;
+            --success: #22c55e;
+            --danger: #ef4444;
+            --warning: #eab308;
+        }
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+        .status-badge {
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            font-weight: bold;
+        }
+        .status-online { background-color: var(--success); color: white; }
+        .status-offline { background-color: var(--text-secondary); color: white; }
+        
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        .card {
+            background-color: var(--card-bg);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        .card h3 { margin: 0 0 10px 0; color: var(--text-secondary); font-size: 0.9em; }
+        .card .value { font-size: 1.5em; font-weight: bold; }
+        .text-green { color: var(--success); }
+        .text-red { color: var(--danger); }
+        
+        .controls {
+            background-color: var(--card-bg);
+            padding: 25px;
+            border-radius: 12px;
+            text-align: center;
+        }
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1em;
+            font-weight: bold;
+            cursor: pointer;
+            margin: 0 10px;
+            transition: transform 0.1s;
+        }
+        .btn:active { transform: scale(0.95); }
+        .btn-start { background-color: var(--success); color: white; }
+        .btn-stop { background-color: var(--warning); color: black; }
+        .btn-close { background-color: var(--danger); color: white; }
+        
+        .last-update {
+            text-align: center;
+            margin-top: 20px;
+            color: var(--text-secondary);
+            font-size: 0.8em;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Smart AI Dashboard</h1>
+            <span id="connectionStatus" class="status-badge status-offline">OFFLINE</span>
+        </div>
+
+        <div class="grid">
+            <div class="card">
+                <h3>BALANCE</h3>
+                <div class="value" id="balance">$0.00</div>
+            </div>
+            <div class="card">
+                <h3>EQUITY</h3>
+                <div class="value" id="equity">$0.00</div>
+            </div>
+            <div class="card">
+                <h3>FLOATING</h3>
+                <div class="value" id="floating">$0.00</div>
+            </div>
+            <div class="card">
+                <h3>DAILY PROFIT</h3>
+                <div class="value" id="dailyProfit">$0.00</div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <h3 style="margin-bottom: 20px;">REMOTE CONTROLS</h3>
+            <button class="btn btn-start" onclick="sendCommand('start_all')">START EA</button>
+            <button class="btn btn-stop" onclick="sendCommand('stop_all')">STOP EA</button>
+            <button class="btn btn-close" onclick="sendCommand('close_all')">CLOSE ALL</button>
+            <p id="cmdStatus" style="margin-top: 15px; color: var(--accent); height: 20px;"></p>
+        </div>
+
+        <div class="last-update" id="lastUpdate">Waiting for data...</div>
+    </div>
+
+    <script>
+        const API_URL = 'api.php';
+
+        function updateDashboard() {
+            fetch(API_URL + '?action=get_status')
+                .then(response => response.json())
+                .then(data => {
+                    if(data.status === 'waiting') return;
+
+                    document.getElementById('balance').innerText = '$' + Number(data.balance).toFixed(2);
+                    document.getElementById('equity').innerText = '$' + Number(data.equity).toFixed(2);
+                    
+                    const floatVal = Number(data.floating);
+                    const floatEl = document.getElementById('floating');
+                    floatEl.innerText = (floatVal >= 0 ? '+' : '') + '$' + floatVal.toFixed(2);
+                    floatEl.className = 'value ' + (floatVal >= 0 ? 'text-green' : 'text-red');
+
+                    const dailyVal = Number(data.daily_profit);
+                    const dailyEl = document.getElementById('dailyProfit');
+                    dailyEl.innerText = (dailyVal >= 0 ? '+' : '') + '$' + dailyVal.toFixed(2);
+                    dailyEl.className = 'value ' + (dailyVal >= 0 ? 'text-green' : 'text-red');
+
+                    // Check connection (if data is older than 60s, consider offline)
+                    const now = Math.floor(Date.now() / 1000);
+                    const diff = now - data.last_update;
+                    const statusEl = document.getElementById('connectionStatus');
+                    
+                    if(diff < 65) {
+                        statusEl.innerText = 'ONLINE';
+                        statusEl.className = 'status-badge status-online';
+                    } else {
+                        statusEl.innerText = 'OFFLINE (' + diff + 's ago)';
+                        statusEl.className = 'status-badge status-offline';
+                    }
+
+                    document.getElementById('lastUpdate').innerText = 'Last Update: ' + new Date(data.last_update * 1000).toLocaleString();
+                })
+                .catch(err => console.error('Error:', err));
+        }
+
+        function sendCommand(cmd) {
+            document.getElementById('cmdStatus').innerText = 'Sending command...';
+            fetch(API_URL + '?action=set_command&cmd=' + cmd)
+                .then(response => response.json())
+                .then(data => {
+                    document.getElementById('cmdStatus').innerText = 'Command Sent: ' + cmd;
+                    setTimeout(() => document.getElementById('cmdStatus').innerText = '', 3000);
+                });
+        }
+
+        // Refresh every 3 seconds
+        setInterval(updateDashboard, 3000);
+        updateDashboard();
+    </script>
+</body>
+</html>
